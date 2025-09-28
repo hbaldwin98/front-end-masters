@@ -52,18 +52,35 @@ function countPathsBfs(startingDigit, hopCount) {
     return count;
 }
 
-countPaths = memoize(countPaths);
+function countPaths(startingDigit, hopCount) {
+    if (hopCount == 0) return 1;
 
+    let priorPathCounts = Array(10).fill(1);
+    for (let hops = 0; hops < hopCount; hops++) {
+        let pathCounts = Array(10).fill(0);
+        for (let digit = 0; digit <= 9; digit++) {
+            for (let n in nearbyKeys[digit]) {
+                pathCounts[digit] += priorPathCounts[n];
+            }
+        }
+
+        priorPathCounts = pathCounts;
+    }
+
+    return priorPathCounts[startingDigit];
+}
+
+countPathsDfs = memoize(countPathsDfs);
 
 // Depth first
-function countPaths(startingDigit, hopCount) {
+function countPathsDfs(startingDigit, hopCount) {
     if (hopCount === 0) {
         return 1;
     }
 
     let count = 0;
     for (let key of nearbyKeys[startingDigit]) {
-        const c = countPaths(key, hopCount - 1);
+        const c = countPathsDfs(key, hopCount - 1);
         count += c;
     }
 
