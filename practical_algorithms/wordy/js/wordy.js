@@ -3,43 +3,60 @@ export default {
 	findWords
 };
 
-let dict = [];
+let dict = {};
+let isWord = Symbol("is-word");
 
 // ****************************
 
 function loadWords(wordList) {
-	dict = [...wordList];
-	return dict.length;
+	let nodeCount = 0;
+	if (Object.keys(dict).length > 0) {
+		dict = {};
+	}
+
+	for (let word of wordList) {
+		let node = dict;
+		for (let letter of word) {
+			if (!node[letter]) {
+				node[letter] = {
+					[isWord]: false
+				};
+				nodeCount++;
+			}
+
+			node = node[letter];
+		}
+
+		node[isWord] = true;
+	}
+
+	return nodeCount;
 }
 
-function findWords(input) {
+function findWords(input, prefix = "", node = dict) {
 	let words = [];
+	if (node[isWord]) {
+		words.push(prefix);
+	}
 
-	for (let word of dict) {
-		if (input.length >= word.length && checkWord(word, input)) {
-			words.push(word);
+	for (let i = 0; i < input.length; i++) {
+		let currentLetter = input[i];
+
+		if (node[currentLetter]) {
+			let remainingLetters = [
+				...input.slice(0, i),
+				...input.slice(i + 1)
+			];
+
+			words.push(...findWords(remainingLetters, prefix + currentLetter, node[currentLetter]));
 		}
+	}
+
+	// only dedupe the list on the final iteration
+	if (node === dict) {
+		words = [...new Set(words)];
 	}
 
 	return words;
 }
 
-function checkWord(word, input) {
-	return permute("", input);
-
-	function permute(prefix, remaining) {
-		for (let i = 0; i < remaining.length; i++) {
-			let current = prefix + remaining[i];
-
-			if (current === word) {
-				return true;
-			} else if (remaining.length > 1 && current.length < word.length) {
-				if (permute(current, remaining.slice(0, i) + remaining.slice(i + 1))) {
-					return true;
-				}
-			}
-		}
-
-		return false;
-	}
-}
