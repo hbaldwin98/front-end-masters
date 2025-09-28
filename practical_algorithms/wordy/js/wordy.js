@@ -1,84 +1,50 @@
-import deePool from "../node_modules/deepool/dist/esm/deePool.mjs";
-
 export default {
 	loadWords,
 	findWords
 };
 
-let dict = {};
-let isWord = Symbol("is-word");
-let pool = deePool.create(() => []);
-pool.grow(23);
+let dict = new MinimalWordGraph();;
 
 function loadWords(wordList) {
-	let nodeCount = 0;
-	if (Object.keys(dict).length > 0) {
-		dict = {};
+	if (dict.size() > 0) {
+		dict = new MinimalWordGraph();
 	}
 
 	for (let word of wordList) {
-		let node = dict;
-		for (let letter of word) {
-			if (!node[letter]) {
-				node[letter] = {
-					[isWord]: false
-				};
-				nodeCount++;
+		dict.add(word);
+	}
+
+	dict.makeImmutable();
+
+	return dict.size();
+}
+
+function findWords(input) {
+	let inputCounts = countLetters(input);
+	let words = dict.containsOnly(
+		Array.isArray(input) ? input :
+			typeof input == "string" ? input.split("") : []
+	);
+
+	words = [...(new Set(words))];
+
+	return words.filter((word) => {
+		let wordLetterCounts = countLetters(word);
+		for (let [letter, count] of Object.entries(wordLetterCounts)) {
+			if (!inputCounts[letter] || count > inputCounts[letter]) {
+				return false;
 			}
-
-			node = node[letter];
 		}
 
-		node[isWord] = true;
-	}
-
-	return nodeCount;
+		return true;
+	});
 }
 
-function findWords(input, prefix = "", node = dict) {
-	let allWords;
-	try {
-		allWords = findAllWords(input, prefix, node);
-		return [...allWords];
+function countLetters(str) {
+	let counts = {};
+	for (let i = 0; i < str.length; i++) {
+		counts[str[i]] = (counts[str[i]] || 0) + 1
 	}
-	finally {
-		if (allWords !== undefined) {
-			allWords.length = 0;
-			pool.recycle(allWords);
-		}
-	}
+
+	return counts;
 }
-
-function findAllWords(input, prefix = "", node = dict) {
-	let words = pool.use();
-	if (node[isWord]) {
-		words.push(prefix);
-	}
-
-	for (let i = 0; i < input.length; i++) {
-		let currentLetter = input[i];
-
-		if (node[currentLetter]) {
-			let remainingLetters = pool.use();
-			remainingLetters.push(
-				...input.slice(0, i),
-				...input.slice(i + 1)
-			);
-
-			let moreWords = findAllWords(remainingLetters, prefix + currentLetter, node[currentLetter])
-			words.push(...moreWords);
-
-			moreWords.length, remainingLetters.length = 0;
-			pool.recycle(moreWords);
-			pool.recycle(remainingLetters);
-		}
-	}
-
-	let wordsSet = new Set(words);
-
-	words.length = 0;
-	words.push(...wordsSet);
-
-	return words;
-}
-
