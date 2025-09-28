@@ -1,3 +1,5 @@
+import deePool from "../node_modules/deepool/dist/esm/deePool.mjs";
+
 export default {
 	loadWords,
 	findWords
@@ -5,8 +7,8 @@ export default {
 
 let dict = {};
 let isWord = Symbol("is-word");
-
-// ****************************
+let pool = deePool.create(() => []);
+pool.grow(23);
 
 function loadWords(wordList) {
 	let nodeCount = 0;
@@ -34,7 +36,21 @@ function loadWords(wordList) {
 }
 
 function findWords(input, prefix = "", node = dict) {
-	let words = [];
+	let allWords;
+	try {
+		allWords = findAllWords(input, prefix, node);
+		return [...allWords];
+	}
+	finally {
+		if (allWords !== undefined) {
+			allWords.length = 0;
+			pool.recycle(allWords);
+		}
+	}
+}
+
+function findAllWords(input, prefix = "", node = dict) {
+	let words = pool.use();
 	if (node[isWord]) {
 		words.push(prefix);
 	}
@@ -43,19 +59,25 @@ function findWords(input, prefix = "", node = dict) {
 		let currentLetter = input[i];
 
 		if (node[currentLetter]) {
-			let remainingLetters = [
+			let remainingLetters = pool.use();
+			remainingLetters.push(
 				...input.slice(0, i),
 				...input.slice(i + 1)
-			];
+			);
 
-			words.push(...findWords(remainingLetters, prefix + currentLetter, node[currentLetter]));
+			let moreWords = findAllWords(remainingLetters, prefix + currentLetter, node[currentLetter])
+			words.push(...moreWords);
+
+			moreWords.length, remainingLetters.length = 0;
+			pool.recycle(moreWords);
+			pool.recycle(remainingLetters);
 		}
 	}
 
-	// only dedupe the list on the final iteration
-	if (node === dict) {
-		words = [...new Set(words)];
-	}
+	let wordsSet = new Set(words);
+
+	words.length = 0;
+	words.push(...wordsSet);
 
 	return words;
 }
