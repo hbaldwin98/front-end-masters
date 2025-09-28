@@ -52,22 +52,18 @@ function countPathsBfs(startingDigit, hopCount) {
     return count;
 }
 
+countPaths = memoize(countPaths);
+
 
 // Depth first
-function countPaths(startingDigit, hopCount, memo = {}) {
+function countPaths(startingDigit, hopCount) {
     if (hopCount === 0) {
         return 1;
     }
 
     let count = 0;
     for (let key of nearbyKeys[startingDigit]) {
-        if (memo[`${key}${hopCount}`] !== undefined) {
-            count += memo[`${key}${hopCount}`]
-            continue;
-        }
-
-        const c = countPaths(key, hopCount - 1, memo);
-        memo[`${key}${hopCount}`] = c;
+        const c = countPaths(key, hopCount - 1);
         count += c;
     }
 
@@ -100,4 +96,17 @@ function followPath(path, paths) {
     if (!pathForwardFound) {
         paths.push(path);
     }
+}
+
+// If we've already done work, don't do it again! 
+// Memoization saves lives (time) but uses more memory
+function memoize(fn) {
+    var cache = {};
+    return function memoized(start, length) {
+        if (!cache[`${start}:${length}`]) {
+            cache[`${start}:${length}`] = fn(start, length);
+        }
+
+        return cache[`${start}:${length}`];
+    };
 }
